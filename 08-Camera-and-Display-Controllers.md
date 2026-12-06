@@ -22,6 +22,8 @@ DRM/KMS 应先确认 connector 已枚举且有 480×360 mode，检查 plane 支�
 | 相机到屏幕及 AI | `k230-yolov8 live yolov8n_320.kmodel 2 0 30` |
 | 连续输出 | `/sys/kernel/debug/dri/0/state` 下 active CRTC 与轮换的 FB ID |
 
-摄像头、显示和推理应用层分别有采集对象、显示输出对象和 nncase 模型。内核层还可继续把 GC2093 控制序列、CSI FIFO/error 状态和 panel DCS 事件提取为可与 C 版对照测试的 Rust 模块，再逐一接入 V4L2 和 DRM。
+摄像头、显示和推理应用层分别有采集对象、显示输出对象和 nncase 模型。在驱动中，GC2093 的 Rust 寄存器访问由 VVCAM 插件调用，CSI PHY 和路由由 Rust 内核模块执行，AML020T 的 DCS 命令与 DSI 发包由 Rust 内核对象执行。VVCAM 捕获队列、ISP 调校和 DRM/VO 对象仍由各自的 SDK 框架管理。
+
+[驱动迁移专题](10-Rust-Media-Drivers)跟踪 GC2093 Rust 寄存器 I/O、CSI/VVCAM 的 D-PHY 与路由，以及 AML020T DCS 与 DSI 发送的独立烧录验证。
 
 在 I²C0 IRQ 镜像上，独立采集的 3 帧字节数均为 `691200`，内容校验值均不同。黑场命令返回 0，模式为 480×360。持续预览时活动 framebuffer 为 `57/58`；同一时间读取 GC2093 ID 的 8 次组合操作均成功。 [构建和真机结果](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/rust-i2c0.md)

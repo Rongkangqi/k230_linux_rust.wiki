@@ -1,6 +1,6 @@
 # K230 控制器全景与迁移状态
 
-把功能按芯片数据手册列出的模块分组，逐项对照 AIMaix 的编译 DTB。表中“候选重构”是接入验收设计。当前实际迁移涉及 I²C0 主控传输和摄像头/显示应用层。各厂商 IP 寄存器的可用性、芯片版本和板级连接应对照对应版本 TRM。 [K230 完整数据手册](https://www.kendryte.com/k230/en/main/00_hardware/K230_datasheet.html) · [AIMaix 实际 DTB](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/aimaix-dtb.md)
+把功能按芯片数据手册列出的模块分组，逐项对照 AIMaix 的编译 DTB。表中“候选重构”是接入验收设计。当前迁移涵盖 I²C0 中断传输、GC2093 寄存器 I/O、CSI D-PHY 和 VICAP 路由，以及 AML020T DCS 与 DSI 发包与分频。各厂商 IP 寄存器的可用性、芯片版本和板级连接应对照对应版本 TRM。 [K230 完整数据手册](https://www.kendryte.com/k230/en/main/00_hardware/K230_datasheet.html) · [AIMaix 实际 DTB](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/aimaix-dtb.md)
 
 | 控制器/子系统 | 现有接入与首个验收 | 候选重构 |
 | --- | --- | --- |
@@ -15,9 +15,9 @@
 | SDHCI、SD/eMMC/SDIO | MMC core；枚举、信号电平、tuning、块请求与 rootfs | 从专用测试卡开始，覆盖 CRC、热插拔、ADMA 和错误恢复 |
 | USB OTG/PHY | DWC2 host 或 UDC；Linux gadget 与 BootROM 下载各自验证 | 先明确 PHY/角色和 EP 生命周期，逐项回归枚举、传输、断电 |
 | GDMA、PDMA、SDMA | DMA mapping 与专用引擎；对照非一致性、段边界和通道 | 用固定图像/描述符测试字节级结果、IRQ 和停止超时 |
-| CSI-2、D-PHY、VICAP、VVCAM、ISP、DeWarp | Linux media、V4L2 与厂商调校；GC2093 ID、CSI0、RAW 到 BG3P 各验收 | 采集对象已拆分；逐项迁移 sensor control、CSI 错误计数、IOMMU/DMA 接口与 ISP 数据契约 |
+| CSI-2、D-PHY、VICAP、VVCAM、ISP、DeWarp | Linux media、V4L2 与厂商调校；GC2093 ID、CSI0、RAW 到 BG3P 各验收 | Rust 已执行传感器 I²C、D-PHY 测试端口写和 CSI→VICAP mux。错误计数、DMA 与 ISP 调校仍由 SDK 管理。 |
 | 片上 audio ADC/DAC、I²S、PDM | ALSA/ASoC；测已知波形、声道、时钟比及 DMA period | 先封装标准 PCM，再对接 DAI、功耗和音频格式 |
-| VO、DSI、panel | DRM/KMS，AML020T 480×360；检测模式、vblank、page flip | 显示对象已拆分；再迁移 panel DCS 序列、DSI 时钟计算和 atomic commit 校验 |
+| VO、DSI、panel | DRM/KMS，AML020T 480×360；检测模式、vblank、page flip | Rust 已执行 AML020T DCS 序列、FIFO 发包和 LP 分频。DRM 注册、VO 和 atomic commit 由厂商框架负责。 |
 | AI2D、Non-AI2D、KPU/GNNE、GPU、VPU/JPEG | SDK nncase/vg_lite/vcodec；张量预处理、固定向量、显存和码流 | 原厂 ABI 外封装 Rust，测试 stride、dtype、同步以及多流资源共享 |
 | DPU 深度、FFT/IFFT、decompression | 按目标 SDK 查寄存器或运行库；镜像中未列出的 IP 查启动归属/裸机控制 | 准备固定视差、频谱、压缩样本；先核对缓冲和超时再接硬件 |
 | AES/SM4 等加密、HASH、RSA 等公钥、TRNG、PUF/OTP | Linux Crypto/NVMEM 或固件安全接口；看算法注册和测试向量，核对权限 | 先移植可回放的数据接口和只读路径，OTP/安全启动保持原厂配置和生产流程 |

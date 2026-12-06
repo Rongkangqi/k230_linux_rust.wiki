@@ -14,6 +14,7 @@
 | 8 | [从 I²C0 经 PLIC 到 C908](07-I2C0-PLIC-C908) | 能区分硬件源、逻辑 IRQ 和 CPU cause，并跟读 Rust handler |
 | 9 | [摄像头与屏幕控制器](08-Camera-and-Display-Controllers) | 能拆分控制、像素、内存和扫描输出分段验证 |
 | 10 | [K230 控制器目录与迁移状态](09-Controller-Catalog) | 能按芯片功能、当前接入和验证点安排控制器迁移 |
+| 11 | [Rust 媒体驱动与两轮上板](10-Rust-Media-Drivers) | 能区分 sensor 插件、CSI/VVCAM 内核与 DRM/DSI 内核路径 |
 
 每次阅读先做该章的小实验，再去读源码和手册。建议先掌握基本 C 或 Rust 语法与二进制补码，然后学会看寄存器位定义、理解硬件状态与 Linux 设备生命周期。以最后一章的验收为学习目标，把每次复现的板型、提交、日志和波形保存下来。
 
