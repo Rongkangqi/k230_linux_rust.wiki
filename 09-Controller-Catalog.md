@@ -18,7 +18,8 @@
 | CSI-2、D-PHY、VICAP、VVCAM、ISP、DeWarp | Linux media、V4L2 与厂商调校；GC2093 ID、CSI0、RAW 到 BG3P 各验收 | Rust 执行传感器 I²C、D-PHY 写入、CSI→VICAP mux、ISP 待完成队列和 CMA 所有权管理。ISP 调校和 Linux VB2/DMA 框架沿用 SDK。 |
 | 片上 audio ADC/DAC、I²S、PDM | ALSA/ASoC；测已知波形、声道、时钟比及 DMA period | 先封装标准 PCM，再对接 DAI、功耗和音频格式 |
 | VO、DSI、panel | DRM/KMS，AML020T 480×360；检测模式、vblank、page flip | Rust 执行 AML020T DCS、FIFO 发包、LP 分频、VO 基址提交和 vblank/翻页事件决策。DRM 注册及 GEM／atomic state 框架沿用 SDK。 |
-| AI2D、Non-AI2D、KPU/GNNE、GPU、VPU/JPEG | SDK nncase/vg_lite/vcodec；张量预处理、固定向量、显存和码流 | 原厂 ABI 外封装 Rust，测试 stride、dtype、同步以及多流资源共享 |
+| AI2D、KPU/GNNE | nncase 2.11.0，测试固定输入、原始张量和中断计数 | [Rust 接管内核中断应答和完成状态](12-Rust-AI2D-and-KPU)，AI2D DMA 地址在 Rust 校验 |
+| Non-AI2D、GPU、VPU/JPEG | SDK 图像转换、vg_lite 和 vcodec，验证显存、例图与码流 | 按格式、步长、缓冲区同步和多流资源分阶段验证 |
 | DPU 深度、FFT/IFFT、decompression | 按目标 SDK 查寄存器或运行库；镜像中未列出的 IP 查启动归属/裸机控制 | 准备固定视差、频谱、压缩样本；先核对缓冲和超时再接硬件 |
 | AES/SM4 等加密、HASH、RSA 等公钥、TRNG、PUF/OTP | Linux Crypto/NVMEM 或固件安全接口；看算法注册和测试向量，核对权限 | 先移植可回放的数据接口和只读路径，OTP/安全启动保持原厂配置和生产流程 |
 | 芯片调试 JTAG、热传感与底板外置设备 | 调试探针、thermal zone，Wi-Fi 等按 USB/SDIO 实物识别 | 校验传感器/探针连接和电气隔离，外置设备独立回归 |

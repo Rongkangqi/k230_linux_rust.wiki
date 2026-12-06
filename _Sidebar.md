@@ -13,3 +13,4 @@
 - [09 · 控制器目录与迁移状态](09-Controller-Catalog)
 - [10 · Rust 媒体驱动与两轮上板](10-Rust-Media-Drivers)
 - [11 · VVCAM DMA 与 VO 翻页](11-VVCAM-DMA-and-VO-Page-Flips)
+- [12 · AI2D 与 KPU 的 Rust 驱动](12-Rust-AI2D-and-KPU)

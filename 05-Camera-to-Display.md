@@ -7,7 +7,7 @@
 | 传感器控制 | I²C0，GC2093 `0x7e`，芯片 ID `0x2093` | `gc2093-probe` 或两次针对 ID 寄存器的组合读 |
 | CSI 接收 | AIMaix J1 对应 CSI0、VVCAM slot 0 | probe 日志、传感器 mode、连续捕获与 CSI/ISP 错误计数 |
 | ISP 出图 | 本配置 `/dev/video2` 输出 640×360 RGB planar | 列出 `/sys/class/video4linux/video*/name`，确认像素格式和 buffer 布局 |
-| AI2D 和 KPU | 用 SDK 运行时做 resize/布局，KPU 推理 `.kmodel` | 固定输入先做 `still-rgb`，拉回输出张量 |
+| [AI2D 和 KPU](12-Rust-AI2D-and-KPU) | 用 SDK 运行时做 resize/布局，KPU 推理 `.kmodel` | 固定输入先做 `still-rgb`，拉回输出张量 |
 | Rust 后处理 | 置信度、缩放、NMS、overlay | 用相同模型和张量执行 `replay`，对比 CSV 和坐标 |
 | VO、DSI 与屏幕 | 480×360，2 lanes，480 Mbps/lane，LP 命令 10 MHz | DRM connector 模式、plane 的 framebuffer、屏幕内容实际变化 |
 
