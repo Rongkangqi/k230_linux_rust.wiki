@@ -11,13 +11,13 @@
 | I²C0–4 | DesignWare；I²C0 Rust IRQ，其他实例 stock | 现已验证 0x7e，其他地址/总线需各自接线；继续做 SMBus、恢复及睡眠回归 |
 | SPI/QSPI、SPI NOR/NAND | SPI master、MTD、Flash 协议和可能的 XIP；先读 JEDEC ID | 将命令与 dummy cycles、CS、FIFO 移入状态机；按已知镜像校验只读路径 |
 | GPIO、PMU GPIO、IOMUX | gpiochip 和 pinctrl；测 active-low、上拉、边沿和唤醒 | GPIO 消费者/PAC 验证，覆盖读改写并发和 pin ownership |
-| PWM、ADC、通用定时器、STC、RTC、WDT | PWM/IIO/clocksource/RTC/watchdog；校验占空比、已知电压、计时及重启原因 | 状态寄存器和配置值测试，挂起留存，使用备用设备做复位相关测试 |
+| PWM、ADC、通用定时器、STC、RTC、WDT | PWM/IIO/clocksource/RTC/watchdog；校验占空比、已知电压、计时及重启原因 | [Rust SARADC 单次转换和 SDMA 批量搬运](15-I2S-Codec-PDM-and-ADC)，定时器及复位控制器各自验收 |
 | SDHCI、SD/eMMC/SDIO | MMC core；枚举、信号电平、tuning、块请求与 rootfs | 从专用测试卡开始，覆盖 CRC、热插拔、ADMA 和错误恢复 |
 | USB OTG/PHY | DWC2 host 或 UDC；Linux gadget 与 BootROM 下载各自验证 | 先明确 PHY/角色和 EP 生命周期，逐项回归枚举、传输、断电 |
 | MMZ、GDMA | `/dev/mmz`、DRM 旋转和 PLIC 140 | [Rust 管理分配、缓存同步、GDMA 描述符和中断](13-MMZ-and-GDMA) |
 | PDMA、SDMA | DMAEngine，I²S TX/RX、DDR 拷贝和 PLIC 203/140 | [Rust 配置、描述符、中断与上板练习](14-PDMA-and-SDMA) |
 | CSI-2、D-PHY、VICAP、VVCAM、ISP、DeWarp | Linux media、V4L2 与厂商调校；GC2093 ID、CSI0、RAW 到 BG3P 各验收 | Rust 执行传感器 I²C、D-PHY 写入、CSI→VICAP mux、ISP 待完成队列和 CMA 所有权管理。ISP 调校和 Linux VB2/DMA 框架沿用 SDK。 |
-| 片上 audio ADC/DAC、I²S、PDM | ALSA/ASoC；测已知波形、声道、时钟比及 DMA period | 先封装标准 PCM，再对接 DAI、功耗和音频格式 |
+| 片上 audio ADC/DAC、I²S、PDM | ALSA/ASoC；测 PCM 字节、时钟比和 DMA 周期 | [Rust 时序、PCM 格式与实机录放回环](15-I2S-Codec-PDM-and-ADC) |
 | VO、DSI、panel | DRM/KMS，AML020T 480×360；检测模式、vblank、page flip | Rust 执行 AML020T DCS、FIFO 发包、LP 分频、VO 基址提交和 vblank/翻页事件决策。DRM 注册及 GEM／atomic state 框架沿用 SDK。 |
 | AI2D、KPU/GNNE | nncase 2.11.0，测试固定输入、原始张量和中断计数 | [Rust 接管内核中断应答和完成状态](12-Rust-AI2D-and-KPU)，AI2D DMA 地址在 Rust 校验 |
 | Non-AI2D、GPU、VPU/JPEG | SDK 图像转换、vg_lite 和 vcodec，验证显存、例图与码流 | 按格式、步长、缓冲区同步和多流资源分阶段验证 |
