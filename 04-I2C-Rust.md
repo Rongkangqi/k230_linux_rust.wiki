@@ -30,7 +30,7 @@ flowchart LR
 
 ## 在 AIMaix 上验证
 
-启动镜像后用 `cat /sys/class/i2c-adapter/i2c-0/name` 看到 `K230 Rust DesignWare I2C`，再运行 `gc2093-probe`。本次真机在 `0x7e` 读出 `0x2093`；YOLOv8 的 320 和 640 模型各向 AML020T 的 DRM 模式提交 30 帧。持续预览开启时，读取 ID 同样成功。构建命令、镜像哈希及日志见 [真机验证文档](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/rust-i2c0.md)。
+启动中断版镜像后在 `/sys/class/i2c-adapter/i2c-0/name` 查找 `K230 Rust DesignWare I2C (IRQ)`。运行 `gc2093-probe` 前后比较 `/proc/interrupts` 中 `91405000.i2c` 的计数。另见 [I²C0、PLIC 和 C908 的详细路径](07-I2C0-PLIC-C908) 和 [真机验证文档](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/rust-i2c0.md)。
 
 ## 把故障缩小到一层
 

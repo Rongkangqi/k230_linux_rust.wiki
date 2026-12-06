@@ -8,3 +8,6 @@
 - [04 · I²C0、GC2093 与 Rust](04-I2C-Rust)
 - [05 · 摄像头到 AML020T](05-Camera-to-Display)
 - [06 · 工程师练习与验收](06-Bring-Up-Labs)
+- [07 · I²C0、PLIC 与 C908](07-I2C0-PLIC-C908)
+- [08 · 摄像头与屏幕控制器](08-Camera-and-Display-Controllers)
+- [09 · 控制器目录与迁移状态](09-Controller-Catalog)
