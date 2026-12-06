@@ -1,0 +1,25 @@
+2026-12-06 | DshanPI AIMaix UART0 | 115200 8N1 | normal reboot
+Selected lines from the captured UART output. Gaps are omitted.
+
+[01  SPL 和 U-Boot]
+U-Boot SPL 2022.10 (Dec 06 2026 - 14:30:11 +0800)
+lpddr4 2660
+U-Boot 2022.10 (Dec 06 2026 - 14:30:11 +0800)
+DRAM:  1 GiB
+   Loading Device Tree to 000000000a0ee000, end 000000000a0ffca5 ... OK
+
+[02  OpenSBI 交接]
+OpenSBI v1.4
+Domain0 Next Address      : 0x0000000000200000
+Domain0 Next Arg1         : 0x0000000002200000
+Domain0 Next Mode         : S-mode
+Boot HART ID              : 0
+
+[03  Linux 挂载根分区]
+[    0.000000] Machine model: DongshanPi K230 LPDDR4 with AML020T
+[    3.071312]  mmcblk0: p1 p2
+[    7.943150] VFS: Mounted root (ext4 filesystem) on device 179:2.
+[    7.964841] Run /sbin/init as init process
+
+[Linux command line]
+[    0.000000] Kernel command line: root=/dev/mmcblk0p2 loglevel=8 rw rootdelay=4 rootfstype=ext4 console=ttyS0,115200  earlycon=sbi

@@ -18,3 +18,4 @@
 - [14 · PDMA 与 SDMA](14-PDMA-and-SDMA)
 - [15 · I²S、codec、PDM 与 SARADC](15-I2S-Codec-PDM-and-ADC)
 - [16 · 从模型到 Rust 真机驱动](16-From-Model-to-Rust-Driver)
+- [17 · AIMaix 板卡接线与首次预览](17-AIMaix-Wiring-and-First-Boot)

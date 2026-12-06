@@ -18,7 +18,7 @@ flowchart LR
   Period --> ALSA
 ```
 
-1. 板上差分麦克风线进入 codec。上电时要按顺序启用参考电压和模拟通路，再打开 ADC 和数字接口。顺序控制了上电噪声与稳定时间。
+1. 板载 MIC1 的模拟输出和参考端经耦合接入 codec 的 MIC_L_P/N。上电时要按顺序启用参考电压和模拟通路，再打开 ADC 和数字接口。顺序控制了上电噪声与稳定时间。[MIC1 实物位置和核心板针脚](17-AIMaix-Wiring-and-First-Boot)
 2. I²S 使用 LRCLK 区分帧和声道，BCLK 推进每一位。有效数据位数与时隙大小可以不同。PCM 为 16 位时，ASoC 的 `hw_params` 仍要从 CPU DAI 的实际能力确定时隙和 DMA 数据宽度。MCLK 提供 codec 基准。这里的 48 kHz 采用 256× MCLK，即 12.288 MHz。
 3. I²S RX FIFO 达到设定条件后向 PDMA 发出硬件请求。PDMA 根据循环描述符把固定 MMIO FIFO 中的数据写到递增的 DMA 地址。每一段完成后，经 PLIC 源 203 触发 C908 的外部中断。
 4. Linux IRQ handler 应答控制器，DMAEngine 执行 PCM 周期回调。ALSA 更新硬件指针并唤醒等数据的进程。PLIC 的源号 203 与 Linux 当次启动分配的左栏 IRQ 编号不同。定位中断时看右侧的 PLIC 硬件号。

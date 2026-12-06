@@ -21,12 +21,14 @@
 | 15 | [PDMA 与 SDMA](14-PDMA-and-SDMA) | 能用 I²S PCM 和内存拷贝跟踪 DMA 请求、描述符与中断 |
 | 16 | [I²S、codec、PDM 与 SARADC](15-I2S-Codec-PDM-and-ADC) | 能从模拟输入和数字 FIFO 跟踪采样、PCM 格式、DMA 及完成中断 |
 | 17 | [从模型到 Rust 真机驱动](16-From-Model-to-Rust-Driver) | 用同一个 I²C 事务串联主机测试、C ABI、交叉编译、烧录和上板 |
+| 18 | [AIMaix 接线、UART0 日志与首次预览](17-AIMaix-Wiring-and-First-Boot) | 对着板卡定位图与针脚图接好四条路径，分段验收启动和 YOLOv8 |
 
 ## 按你的目标选入口
 
 ![GC2093 经 CSI、ISP、VVCAM、AI2D 和 KPU 到 AML020T 的图解](./images/camera-yolov8-display.png)
 
 - **刚接触开发板**，先跟着串口读到 Linux。完成 [第一次连接开发板](00-First-Board)、[C908 与权限](01-RISC-V-C908) 和 [启动交接](02-Boot-Chain)，能解释每次换代码时 CPU、内存和启动参数发生了什么。
+- **板子已经在手边**，从 [AIMaix 接线与首次预览](17-AIMaix-Wiring-and-First-Boot) 认 J1、P1、USB0 与 MIC1，对照真机 UART0 日志和应用验证。
 - **想真正读懂一次外设请求**，从 [控制器接入](03-SoC-Integration) 走到 [I²C 的第九拍](04-I2C-Rust)，再沿 [I²C0 的中断](07-I2C0-PLIC-C908) 追到 C908，最后动手跑 [Rust 驱动实验](16-From-Model-to-Rust-Driver)。
 - **正在排查屏幕亮但没画面**，按 [相机到屏幕](05-Camera-to-Display) 的三个实验分离采集、推理和显示。再按错误进入 [CSI、DSI 与 DRM](08-Camera-and-Display-Controllers) 或 [缓冲区与翻页](11-VVCAM-DMA-and-VO-Page-Flips)。
 - **想按 IP 逐个理解和重构**，从 [控制器索引](09-Controller-Catalog) 找到基址、Linux 接口和当前验证程度，再选择 [推理](12-Rust-AI2D-and-KPU)、[内存](13-MMZ-and-GDMA)、[DMA](14-PDMA-and-SDMA) 或 [音频和 ADC](15-I2S-Codec-PDM-and-ADC)。

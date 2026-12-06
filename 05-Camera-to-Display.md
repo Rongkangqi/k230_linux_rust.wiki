@@ -34,6 +34,8 @@ k230-yolov8 live ./yolov8n_640.kmodel 2 0 30 /tmp/yolov8-frames
 
 ## 三个实验分别回答三个问题
 
+相机或屏幕还没接好时，先按 [J1 与 P1 的针脚和实物位置](17-AIMaix-Wiring-and-First-Boot) 核对排线、供电及触点方向。
+
 先停掉本机正在使用相机或 DRM 的前一轮预览，从当前板机 shell 执行。设备编号按枚举结果调整。
 
 ```sh

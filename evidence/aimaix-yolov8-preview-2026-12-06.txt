@@ -1,0 +1,21 @@
+2026-12-06 | DshanPI AIMaix | board output after the UART0 reboot capture
+
+[verify-inference-media.sh | GC2093 capture and YOLOv8 320/640 preview]
+/dev/i2c-0 address 0x7e: GC2093 chip ID 0x2093
+connected
+480x360
+GC2093 frames: 120, distinct checksums: 120
+/dev/i2c-0 address 0x7e: GC2093 chip ID 0x2093
+frames presented: 900
+Active DRM framebuffer IDs: 57 58
+frames presented: 60
+84:      52020  SiFive PLIC 189 Level     k230-gnne
+85:        960  SiFive PLIC 191 Level     k230-ai2d
+
+[continuous YOLOv8 320 preview restored | board status]
+/dev/i2c-0 address 0x7e: GC2093 chip ID 0x2093
+connected
+480x360
+fb=58
+active=1
+continuous YOLOv8 preview PID 411
