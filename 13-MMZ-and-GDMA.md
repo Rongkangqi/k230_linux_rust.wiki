@@ -32,3 +32,37 @@ SDK 的 MMZ 用户映射是可缓存的。Rust 实现 `MMZ_SYNC_CACHE` 的范围
 先用 `verify-mmz.py` 检查不满两页的缓冲、缓存同步和映射的释放顺序。再用 `verify-gdma.sh` 要求 DRM 分别旋转 AR24 和 NV12 图案。每个旋转都应让 `/proc/interrupts` 的 PLIC 140 计数增加。最后跑固定输入及摄像头预览，覆盖整个应用链路。日常 YOLOv8 预览可以直接扫描输出平面，旋转用例单独保证硬件 GDMA 被调用。
 
 两份镜像都经过 eMMC 烧录和真机核对。已有两款 YOLOv8n 模型的六组输出张量与检测结果均和基线一致。各阶段的镜像哈希、实际计数和复现步骤见[仓库上板记录](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/rust-mmz-gdma.md)。
+
+## 同一块 MMZ 内存经历的几次交接
+
+![MMZ 场景中 CPU 访问地址与设备 DMA 地址的对应关系](./images/cpu-physical-dma.png)
+
+1. 打开 `/dev/mmz`，申请指定有效长度。内核同时取得 CPU 访问地址和设备使用的 DMA 地址，记录归属文件及大小。
+2. 按页建立映射。此板使用 4 KiB 页，申请 4163 字节时会涉及两页。映射窗口按页取整，设备操作和缓存同步仍要按已申请的有效范围检查。
+3. CPU 把图像或张量写入映射，在交给设备前按该 SDK 的 MMZ 同步接口处理可缓存映射。设备完成后再按方向和所有权规则交给 CPU 读取。
+4. FREE 撤销文件登记。已有 VMA 继续持有引用，直到最后一个映射退出才释放底层内存。每次从文件查找地址时还要确认范围，没有同一地址的通用全局通行证。
+
+这四步涉及 `drivers/k230-memory/mmz.rs`、Linux 平台的 DMA/VMA 操作，以及 `libmmz` 的兼容处理。同步范围要做溢出检查，避免 `address + length` 回绕。把申请者、DMA 使用者、mmap 读者都写入生命周期图，才能分析何时释放与维护缓存。[Rust 内存驱动目录](https://github.com/Rongkangqi/k230_linux_rust/tree/main/drivers/k230-memory)
+
+## 缓存同步、写屏障、等待完成分别解决什么
+
+| 操作 | 它在解决的风险 | 什么时候做 |
+| --- | --- | --- |
+| 缓存同步 | CPU 脏缓存尚未写回，或 CPU 手里有过期副本 | 按方向在 CPU 与设备交接时同步缓冲 |
+| `dma_wmb()` | 设备先看到 START 或描述符有效标记，再看到部分内容 | 发布一致性描述符之后，启动 DMA 之前 |
+| 等待完成和清理 | 设备仍在读写，或者 IRQ 回调仍引用描述符 | 看到匹配的完成状态，或停止、同步后，才读结果和释放 |
+
+检查旋转问题时先确定实际尺寸和 FourCC。AR24 是一个 32 位平面；NV12 有 Y 平面和交错 UV 平面，各有步长及有效高度。90°/270° 交换目标的宽高，源端与目标端的地址范围应该用各自的行跨度计算。若 Y 正常而 UV 异常，先查子采样尺寸、plane offset 和下一 LLT 节点。
+
+## 单独验证 GDMA，再验证整板
+
+```sh
+# 在项目根目录，从主机推脚本到板端。
+adb push scripts/verify-mmz.py /tmp/verify-mmz.py
+adb shell 'python3 /tmp/verify-mmz.py'
+adb push scripts/verify-gdma.sh /tmp/verify-gdma.sh
+# 运行旋转前退出独占 DRM 的预览。
+adb shell 'sh /tmp/verify-gdma.sh'
+```
+
+普通 YOLOv8 预览能走原方向扫描，所以先用独立 GDMA 用例覆盖 AR24 和 NV12 旋转。测试时看 `PLIC 140` 和 GDMA 的完成位，避免误把共享线上 SDMA 的中断当作 GDMA 完成。若旋转结束又等待超时，区分中断状态被提前清掉、完成未交付、以及硬件无源数据。然后用固定模型输入和实时预览验证原有调用链。[SDMA 与 GDMA 的共享中断](14-PDMA-and-SDMA)

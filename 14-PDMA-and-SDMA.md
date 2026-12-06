@@ -23,3 +23,34 @@ DMAEngine 的 memcpy 接口接收已经映射的 DMA 地址。Rust 校验源、�
 - 用固定输入和 GC2093 实时预览回归 AI 与显示。前者对比张量的哈希，后者检查真实采集与 DRM 翻页。
 
 在 AIMaix 上，SDMA 四通道各完成 16 次带数据校验的拷贝。随后并发运行 8,192 次拷贝与两次 GDMA 旋转，全部通过。构建、镜像哈希和数据见[两轮真机记录](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/rust-pdma-sdma.md)。其他外设和后续验收见[适配计划](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/dma-adaptation-plan.md)。
+
+## 两种 LLT 为什么长得不一样
+
+![PDMA 外设搬运、SDMA 线性拷贝与 GDMA 图像旋转的对照](./images/k230-dma-routes.png)
+
+| 项目 | PDMA | SDMA 线性 memcpy |
+| --- | --- | --- |
+| 数据端点 | 设备 FIFO 和内存，方向决定哪一侧地址固定 | 源与目标均为 DDR，地址按线性拷贝递增 |
+| 触发条件 | 外设请求线，必须和 FIFO 水位、方向、burst 配套 | DMAEngine 提交后由软件启动 |
+| 描述符 | 16 字节节点，长度、两端地址和 next | 24 字节节点，线性长度、两端地址、标志和 next |
+| 完成方式 | 循环模式按 period 给客户端回调 | 对每个活动提交返回 DMA cookie |
+| PLIC 硬件源 | 203 | 140，与 GDMA 共享 |
+
+PDMA 的设备树请求参数由原驱动按 binding 解释。I²S 播放使用请求 20，I²S 接收使用 21，PDM 使用 33。请求编号用于把硬件请求线接到 DMA 通道，PLIC 203 统一承载该控制器的中断，两者分别描述启动和完成。[PDMA 与 SDMA Rust 实现](https://github.com/Rongkangqi/k230_linux_rust/tree/main/drivers/k230-memory)
+
+## 跟着一个 ALSA period
+
+以 48 kHz、双声道、S16_LE 为例，一帧有 4 字节。若 period 选 1024 帧，单个 period 是 4096 字节，时间约 21.3 ms。DMAEngine 客户端安排环形缓冲和周期，PDMA 在每个周期的需要位置发事件；ALSA 回调更新 PCM 指针、唤醒进程。应用要进一步判断欠载、溢出和录到的有效样本。上述 period 大小用于计算示例，板上运行值由 ALSA 配置决定。
+
+## 共享 IRQ 怎样保证当前任务真正完成
+
+GSDMA 读取并区分 SDMA 各通道的完成位和 GDMA bit 18。写回采用 W1C，只确认当前处理的可见位。SDMA 通道借助 virt-dma 保持队列、当前描述符和 cookie，回调完成后才能发布下一份任务。停止路径屏蔽新的设备事件并等待相关总线事务或回调排空，之后归还缓冲。共享 IRQ 的全局计数只能证明控制器有活动，测试还要看特定传输的结果。
+
+```sh
+adb push scripts/verify-pdma.sh /tmp/verify-pdma.sh
+adb push scripts/verify-sdma.sh /tmp/verify-sdma.sh
+adb shell 'sh /tmp/verify-pdma.sh'
+adb shell 'sh /tmp/verify-sdma.sh'
+```
+
+第一个脚本使用 ALSA 消费者验证 PDMA。第二个通过 dmatest 检查 SDMA 数据及保护区，需要镜像启用相应调试支持。若计数推进而数据不一致，用小样本核对地址、对齐、方向、描述符长度和停止时机。PDM 片内采集与 SARADC 样本搬运见下一章。[音频和 SARADC](15-I2S-Codec-PDM-and-ADC)

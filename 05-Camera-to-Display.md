@@ -23,3 +23,32 @@ k230-yolov8 live ./yolov8n_640.kmodel 2 0 30 /tmp/yolov8-frames
 ```
 
 命令里的 2/0 分别是该镜像的 video/DRM 设备编号，30 是要验证的帧数。手动测试时结束同一 DRM plane 上的旧演示程序，避免两个程序争用。记录采集帧数、推理完成、DRM 提交、首末两帧的现场画面。动态画面已经工作时，使用 0 帧限制可保持持续预览。 [YOLOv8 的 WSL 与上板步骤](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/rust-yolov8-aimaix.md)
+
+## 一帧从曝光到屏幕的接力
+
+![相机采集、ISP、AI2D/KPU、Rust 后处理和 DRM 扫描的链路](./images/camera-yolov8-display.png)
+
+这条链路上的分辨率有三个含义。摄像头输出给应用的帧是 640×360，模型输入是 320×320 或 640×640，面板模式是 480×360。模型的坐标先映射回原图，再按显示区域缩放。调试框偏移时，保存预处理的缩放、裁剪或补边参数，以及输出绘制使用的坐标和显示尺寸。
+
+对当前输入，640×360×3 = 691200 字节。以三平面紧密排列举例，每平面有 230400 字节。程序若把分平面数据当作 RGBRGB 打包读取，位置看似相同也可能出现整屏错误颜色。遇到其他 V4L2 格式，先读 FourCC、stride 与有效字节，再决定转换方式。
+
+## 三个实验分别回答三个问题
+
+先停掉本机正在使用相机或 DRM 的前一轮预览，从当前板机 shell 执行。设备编号按枚举结果调整。
+
+```sh
+for v in /sys/class/video4linux/video*/name; do printf '%s ' "$v"; cat "$v"; done
+cat /sys/class/drm/card0-DSI-1/status
+cat /sys/class/drm/card0-DSI-1/modes
+gc2093-probe
+k230-yolov8 camera-probe 2 8
+k230-yolov8 screen-init 0
+cd /root/app/object_detect_yolov8n
+k230-yolov8 live ./yolov8n_320.kmodel 2 0 30
+```
+
+- **相机实验**看是否连续返回完整帧、校验值是否跟着场景明显变化。让相机拍到可控的场景变化，静止画面或噪声会影响校验值的解释。
+- **显示实验**检查 DSI connector 是否有模式、黑场是否可呈现。继续观察持续预览时的 active CRTC 与两块 framebuffer 交替，再直观看屏幕是否随场景变化。
+- **推理实验**以固定 RGB 输入直接执行 `still-rgb`，把原始张量和检测 CSV 与旧镜像比较。实时预览再检查输入帧、检测完成、DRM 页翻转三者都前进。[原始张量对照](12-Rust-AI2D-and-KPU)
+
+最近音频与 SARADC 镜像也复跑了媒体独立验收。120 帧均有不同校验，两款模型各呈现 900 和 60 帧，板上 DSI 为 480×360。用同一脚本复现时保留每次日志目录、模型哈希和计数。[音频阶段的实测](15-I2S-Codec-PDM-and-ADC)

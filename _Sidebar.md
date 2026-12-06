@@ -17,3 +17,4 @@
 - [13 · MMZ、缓存与 GDMA](13-MMZ-and-GDMA)
 - [14 · PDMA 与 SDMA](14-PDMA-and-SDMA)
 - [15 · I²S、codec、PDM 与 SARADC](15-I2S-Codec-PDM-and-ADC)
+- [16 · 从模型到 Rust 真机驱动](16-From-Model-to-Rust-Driver)

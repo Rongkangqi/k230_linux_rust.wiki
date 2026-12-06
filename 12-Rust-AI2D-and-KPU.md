@@ -47,3 +47,49 @@ Rust 负责 Linux 公开驱动中与这两块硬件有关的完成协议及 AI2D
 - **跑真实链路。** 读 GC2093 的 `0x7e`，检查返回 `0x2093`，用 `camera-probe` 取 120 帧。启动实时预览，查看 DSI 的 `480x360` 模式与 DRM 的活动 framebuffer。固定输入通过而预览失败时，可以先查采集、再查显示。
 
 两份镜像分别从 eMMC 启动并上板验证。每份镜像的六组推理张量与检测输出都和基线一致，厂商用例的两个余弦相似度均为 1。每轮采集 120 帧，320 模型完成 900 帧提交，640 模型完成 60 帧提交。逐轮镜像哈希、测试脚本、验证记录和回退方式见[仓库的复现教程](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/rust-inference-drivers.md)。
+
+## 用固定的一帧说明前后处理的边界
+
+![AI2D 和 GNNE 的推理数据路径及两个 PLIC 中断的完成通知](./images/ai2d-kpu-path.png)
+
+原始 RGB 平面帧来自 VVCAM。AI2D 把尺寸、像素布局与填充变换成模型需要的张量。模型运行时还要匹配数据类型、量化参数和布局。GNNE 执行 `.kmodel` 对应的计算图，输出张量由 Rust 用户程序读取，进行置信度筛选、坐标还原和 NMS。
+
+一旦输入的 RGB 通道顺序、归一化或 letterbox 几何不同，模型能正常完成 IRQ，但输出哈希也会变化。要查哪一步导致差异，先固定一份 RGB 文件、模型文件与运行库。对照原始输出张量后，再比较检测 CSV 的坐标和分类。如果只比较画面，容易把阈值、模型精度、相机姿态和输出画框混在一起。
+
+## Linux 完成协议的关键点
+
+1. **硬件确认**。两个 IP 的寄存器布局不同。AI2D 按原 SDK 顺序做四次 32 位写入，GNNE 做一次 64 位写入。顺序和访问宽度对应设备契约。
+2. **结果可见**。Rust 用 Release 写完成标记，C 唤醒 Linux 等待队列。读取路径先注册等待，再使用原子交换取走标记，避免在检查和睡眠之间丢失唤醒。
+3. **兼容性**。旧 ABI 只表达待消费的完成状态，多个 IRQ 可合并。用户可用该接口继续运行原 nncase。若未来添加并行作业，需要分别定义 job ID、队列、取消和每作业完成，不宜把 IRQ 次数当作每个文件描述符的完成数。
+4. **地址与对象寿命**。AI2D 导入的 DMA-BUF 必须先通过 Linux DMA API 得到映射，Rust 才能检查地址、长度、溢出和 DDR 范围。若检查失败，先释放映射与附件，再释放引用。
+
+## 把四个文件留作回归基线
+
+| 记录内容 | 用途 |
+| --- | --- |
+| 仅由脚本生成或固定留存的 RGB 输入 | 确认每轮输入图像的实际字节数与哈希一致 |
+| 两款 `.kmodel` 的哈希与 nncase 版本 | 确认没有因模型重编或会话配置变化污染比较 |
+| 原始输出张量的长度与 SHA-256 | 证明运行库与内核完成链路得到一致数据 |
+| 分类与检测框 CSV、PLIC 189/191 增量 | 覆盖后处理和实际硬件使用的证据 |
+
+脚本自动生成 ramp 和 tiles，另外保留一份从 SDK 的 `bus.jpg` 转换出的 RGB 平面输入。以下转换用 Pillow 9.5.0 的 BICUBIC，先改为 RGB 并缩放，再按 R、G、B 平面顺序写文件。用同一份输入跑 320 和 640 两款模型，首次准备后保留文件供各版本复用。
+
+```sh
+adb pull /root/app/object_detect_yolov8n/bus.jpg .
+python3 - <<'PY'
+from pathlib import Path
+from PIL import Image
+image = Image.open("bus.jpg").convert("RGB").resize((640, 360), Image.Resampling.BICUBIC)
+Path("bus-640x360.rgb").write_bytes(b"".join(plane.tobytes() for plane in image.split()))
+PY
+sha256sum bus-640x360.rgb
+adb push scripts/verify-inference.py /tmp/verify-inference.py
+adb push bus-640x360.rgb /tmp/bus-640x360.rgb
+adb shell 'python3 /tmp/verify-inference.py --scene /tmp/bus-640x360.rgb' |
+    tr -d '\r' > inference-current.tsv
+grep -E '^(fixture|ramp|tiles|scene)' inference-current.tsv
+```
+
+实测输入的 SHA-256 为 `b81a0ad1560dde3e18d4ec87f0eed0f208185d1b4327fdaaf5324031fc4c875f`。输入一旦不同，建立各自的一致性基线。对该仓库的 320 与 640 模型，原始 float32 张量长度分别为 705600 字节和 2822400 字节。[六组基线 TSV](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/verification/ai2d-kpu-baseline.tsv)
+
+IRQ 不增长时回到设备节点、时钟、MMIO 和 job 列表。IRQ 增长但进程卡在 `poll` 时，检查状态是否发布、调用时已有等待注册、是否有其他进程消费了旧 ABI 的完成位。若只在实时运行时失败，先用离线输入隔离 AI2D 和 KPU，再回到 V4L2 与 KMS。[AI2D、GNNE 和完成标记源码](https://github.com/Rongkangqi/k230_linux_rust/tree/main/drivers/k230-inference)

@@ -50,3 +50,44 @@ DMA 跳过 CPU 的逐字节搬运，设备仍须看到正确的地址和数据�
 | PLIC、定时器、DMA、安全 IP | 权限、映射范围、可用服务和错误路径 | IRQ 计数、timer 延迟、DMA 校验，TRNG/加密框架的识别状态 |
 
 逐项基址、Linux 驱动与接口，见项目的 [控制器接入文档](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/controllers.md) 与 [实际 DTB 索引](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/aimaix-dtb.md)。需要电气绝对值、保留位或 DMA 细节时读芯片版本对应的官方 TRM。
+
+## 走一遍 I²C0 的资源查找
+
+![原理图和 TRM 里的资源经设备树交给 Linux probe，再通过子系统核对](./images/dt-probe-path.png)
+
+设备树里的 `compatible` 参与选择驱动，`reg` 给出资源窗口，`interrupts` 要按父中断控制器的 binding 解码。`clocks`、`resets`、`dmas` 中的 phandle 连接到供给者。`pinctrl-0` 应用该节点的外部引脚配置。以 I²C0 为例，SoC 提供 `0x91405000` 窗口和 PLIC 源 21，底板选择 SCL/SDA 引脚，项目板级补丁再使该节点选择 Rust 传输路径。写法、引脚编号和频率以当前镜像的 DTB 为准。[真机 DTB 索引](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/aimaix-dtb.md)
+
+编译后的 `k.dtb` 可以在 WSL 用 `dtc` 反编译。DTS 中一个高 32 位和一个低 32 位的地址 cell，需要按父节点的 `#address-cells` 拼接。大小由 `#size-cells` 决定，中间还有总线 `ranges` 转换。I²C 总线下面，传感器的 `reg` 通常描述 7 位从地址。相同的属性名在不同总线上的含义由 binding 决定。
+
+```sh
+# 在 WSL，定位实际用于启动的产物。
+dtc -I dtb -O dts k.dtb -o running-layout.dts
+fdtget -t x k.dtb /soc/i2c@91405000 reg
+fdtget -t x k.dtb /soc/i2c@91405000 interrupts
+
+# 在板上，确认实际匹配和驱动绑定。
+tr '\000' '\n' < /proc/device-tree/soc/i2c@91405000/compatible
+readlink /sys/bus/platform/devices/91405000.i2c/driver
+cat /sys/class/i2c-adapter/i2c-0/name
+grep '91405000.i2c' /proc/interrupts
+```
+
+这组输出把四个阶段连在一起。节点进入最终 DTB 后，平台设备才可能实例化。`driver` 符号链接出现表示已经绑定，adapter 名表示 I²C 子系统已取得该控制器。数值明确增长时再核对请求是否正常完成。
+
+## probe 和工作函数各自负责什么
+
+1. 注册驱动及匹配表。内核收到 device 后匹配 compatible。时钟、电源、复位、DMA 提供者还未就绪时可能看到延迟探测，先核对资源依赖。
+2. probe 取得资源并建立持久对象。用 `devm_platform_ioremap_resource()` 等 Linux API 创建有效的 MMIO 映射，按手册启用电源和时钟并解除复位。注册 IRQ 时要避免半初始化状态下已有设备中断。
+3. 子系统为用户程序提供入口，例如 I²C adapter、V4L2 设备、DRM connector 或 ALSA PCM。真正工作时获取运行期电源引用，从已知状态启动事务，结束后再释放引用。
+4. 出错或卸载时停止新请求、屏蔽设备源并同步 IRQ、取消 DMA 与回调、归还引用，最后关时钟或移除映射。错误路径必须按对象获取的反顺序处理已经取得的资源。
+
+## 用同一张故障表排除三类问题
+
+| 现象 | 先收集 | 能排除或缩小到哪一步 |
+| --- | --- | --- |
+| 板上找不到预期设备 | Linux `model`、`compatible`、`status` 与设备路径 | 确认烧录镜像与最终 DTB，再查匹配及资源提供者 |
+| 设备节点存在但读取超时 | 对照 `dmesg`、外部波形、IRQ 前后差值 | 区分控制命令是否发出、外设是否响应、完成事件是否交付 |
+| DMA 完成但图像或音频错乱 | 格式、stride、有效字节、DMA 方向、同步与读回 | 区分硬件搬运成功、数据布局错误和缓存可见性 |
+| 偶发崩溃或停止后才报错 | 释放时序、最后一次 IRQ、VMA 和在飞引用 | 检查设备或回调是否还握有缓冲区地址 |
+
+练习时任选一个设备，按这张表写出预期 DTB、工作入口、一次成功事件以及失败后的回收路径。[Rust 驱动移植练习](16-From-Model-to-Rust-Driver)

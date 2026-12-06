@@ -31,3 +31,29 @@
 | AML020T 阶段 | 120 帧，120 个不同的帧校验值 | 320 模型 900 帧（50 秒），640 模型 60 帧（11 秒） |
 
 两轮的 GC2093 读数均为 `0x7e → 0x2093`。第二轮内核在启动时记录 AML020T Rust DCS 命令序列完成，屏幕模式为 480×360。持续预览中 framebuffer 57/58 交替，12 次 GC2093 探测均成功。 [完整命令和镜像哈希](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/rust-media.md)
+
+## 四段源码怎样连上旧框架
+
+![Rust DCS 发送与 DRM 像素扫描在 AML020T 显示链路中的位置](./images/drm-dsi-layers.png)
+
+| Rust 源码 | 被谁调用 | 输入和输出 |
+| --- | --- | --- |
+| `drivers/k230-camera/gc2093.rs` | SDK `libvvcam.so` 的 C 传感器插件 | 已打开的 I²C 文件描述符、寄存器、设备地址，返回字节或错误 |
+| `drivers/k230-camera/csi.rs` | 内核 VVCAM 的 MIPI/CSI 桥接 | 需要写入的 PHY 地址/值和 VICAP 输入，发出有顺序的写入 |
+| `drivers/k230-display/aml020t.rs` | Linux DRM panel 驱动 | 从设备树读来的 DCS 序列，验证格式并按顺序发送、等待 |
+| `drivers/k230-display/dsi.rs` | Canaan DSI host 驱动 | PHY/escape clock 参数、LP 分频及 DSI 包字节，负责 FIFO 与完成检查 |
+
+GC2093 对象链接进 Linux 用户态库，板上的 C 层继续准备电源、模式表以及曝光和增益回调。CSI、panel 和 host 对象链接进内核模块或内建驱动，保留 Linux 的锁和子系统生命周期。这是两种编译环境，目标的 ABI 要按调用者选择。[摄像头源码](https://github.com/Rongkangqi/k230_linux_rust/tree/main/drivers/k230-camera) · [显示源码](https://github.com/Rongkangqi/k230_linux_rust/tree/main/drivers/k230-display)
+
+## 读模式表和 DCS 序列的方法
+
+模式表决定相机的工作参数。改一个宽高时，还要核对帧长、曝光行数、裁剪区域、lane/速率和 CSI 的数据类型。D-PHY 的 test-port 按地址和数据的顺序写入，Rust 把多次调用复用成一份序列；对共享路由寄存器的更新仍由 C 层持锁。
+
+面板序列里的短包和长包有不同的数据长度。发送前校验记录头、负载长度和边界，再按配置的延时处理休眠、显示开关等命令。看见 Rust DCS 完成日志表示控制命令走完。显示数据是否正常继续看 DRM 提交、DSI 高速模式、扫描与实际画面。
+
+## 如何复现两份镜像的差异
+
+1. 用仓库实机记录中对应的源码与 SDK 固定提交，分别生成相机阶段和面板阶段的镜像，保留两个 SHA-256。
+2. 相机阶段先看 ISP 的 Rust probe 与内核 CSI 初始化，再执行 `gc2093-probe`、`camera-probe`、两款 YOLOv8 的短时实时预览。
+3. 面板阶段重复相机测试，再查 `AML020T Rust DCS sequence complete`、输出模式和两个活跃 framebuffer。若相机结果一致而画面异常，优先缩小到 panel/DSI 和 DRM。
+4. 相机和面板阶段分别记录退出码、帧数、帧校验及日志。后续的 [采集所有权与 VO 翻页](11-VVCAM-DMA-and-VO-Page-Flips) 在这两轮之后独立迁移。

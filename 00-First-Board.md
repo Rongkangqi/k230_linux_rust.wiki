@@ -2,6 +2,8 @@
 
 ## 先认识桌上的几样东西
 
+![主机、K230 和 AIMaix 的连接，以及 UART、USB 下载和 Linux ADB 三种入口](./images/bench-connections.png)
+
 - **SoC** 是 K230 芯片，把 CPU、DDR 控制器、UART、I²C、摄像头接收器等放在同一颗芯片里。
 - **核心板** 把 SoC、内存、供电等做成一个有连接器的模块。这里是 DongshanPi K230 LPDDR4，内存型号决定 SPL 中要使用的初始化参数。
 - **底板** 把核心板引脚接到电源、USB、串口和摄像头连接器。AIMaix 的引脚分配要跟核心板原理图一起读。
@@ -49,3 +51,39 @@ dmesg | grep -E 'OpenSBI|mmc|EXT4|gc2093|drm'
 | 实际 DTB、日志、波形 | 编译和硬件真实采用了哪份配置 |
 
 练习时找三个可以客观核对的事实，例如 Linux 根分区、内核版本、I²C0 的 adapter 名。写出哪条命令产出哪条证据，再对照 [实际镜像的设备树索引](https://github.com/Rongkangqi/k230_linux_rust/blob/main/docs/aimaix-dtb.md)。
+
+## 第一次上电时怎么观察
+
+| 手边的接口 | 什么时候应当可用 | 最小实验 |
+| --- | --- | --- |
+| UART | 串口初始化以后，常见最早输出来自 SPL | 从上电前开始记录，标记 DDR、U-Boot、OpenSBI 和 Linux 第一次出现的位置 |
+| USB 下载 | BootROM 处于下载模式且主机正确枚举设备时 | 只确认下载器识别的端口和介质，写入前核对板型和镜像 SHA-256 |
+| USB ADB | Linux、USB gadget 与 adbd 均起来以后 | Windows 执行 `adb devices`，进入 `adb shell` 后读 `/proc/cmdline` |
+| MIPI 屏幕 | 供电、复位、DSI 初始化和扫描各自完成时 | 先记背光有没有亮，再独立记录 connector 模式、活动 CRTC 和应用提交帧数 |
+
+串口没有打印时，建议把问题拆成四个可观察环节。主机是否选对 COM 口，板上 TX 有没有电平变化，解码是否稳定，输出中最后一个可识别阶段是什么。只有可读串口输出时，才能凭日志定位到固件代码。在有波形但全是乱码的情况下，先核对电平、波特率及共地。
+
+## 给镜像和硬件建立身份
+
+1. 从核心板和底板丝印记录板名及版本。从实际配件记录 GC2093 模组和 AML020T，标出电源、串口、USB 下载线分别接在哪个端口。
+2. 在主机执行 `Get-FileHash <镜像路径> -Algorithm SHA256`，或在 WSL 执行 `sha256sum sysimage-sdcard.img`。把产物名、SHA-256、SDK 提交、板级补丁和所选配置一起记录。
+3. 进 Linux 后执行下面的只读检查。`/proc/cmdline` 显示请求挂载的根设备，`/proc/mounts` 显示已经挂载的根设备和文件系统。
+
+```sh
+tr -d '\000' < /proc/device-tree/model
+printf '\n'
+uname -r
+cat /proc/cmdline
+awk '$2 == "/" {print $1, $2, $3}' /proc/mounts
+ls -l /sys/class/i2c-adapter/ /sys/class/video4linux/ /sys/class/drm/
+```
+
+实测配置的根设备是 `/dev/mmcblk0p2`，文件系统是 ext4。若从别的镜像或介质启动，这些值可以变化。实验记录写实际输出。这样遇到相似现象时，能先区分板型、镜像和驱动版本是否相同。
+
+## 启动后把外设分三步验收
+
+1. **控制通路**。执行 `gc2093-probe`，记录 GC2093 的 ID 与 I²C0 中断。I²C 读通说明传感器寄存器可访问。
+2. **像素通路**。按本文件前面的方法定位视频节点。使用本项目的 `k230-yolov8 camera-probe 2 3`，用帧长度和各帧的校验值判断采集是否向前推进。
+3. **显示通路**。确认与 `card0-DSI-1` 对应的输出模式，观察 YOLOv8 的帧数与活动 framebuffer。物理屏幕可见画面也单独记录。若已有应用在显示，先在它的终端正常退出，再启动独立测试。
+
+从这些证据出发读启动交接、I²C 和整条图像链会更清楚。[BootROM 到 Linux](02-Boot-Chain) · [第一次读 GC2093 ID](04-I2C-Rust) · [相机到屏幕](05-Camera-to-Display)
