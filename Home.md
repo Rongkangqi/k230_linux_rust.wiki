@@ -17,6 +17,7 @@
 | 11 | [Rust 媒体驱动与两轮上板](10-Rust-Media-Drivers) | 能区分 sensor 插件、CSI/VVCAM 内核与 DRM/DSI 内核路径 |
 | 12 | [VVCAM DMA 与 VO 翻页](11-VVCAM-DMA-and-VO-Page-Flips) | 能跟踪采集缓冲所有权、CMA 映射和翻页事件 |
 | 13 | [用 Rust 处理 AI2D 与 KPU 中断](12-Rust-AI2D-and-KPU) | 能追踪张量、DMA 和完成中断，并用固定输入做前后对照 |
+| 14 | [MMZ、缓存与 GDMA](13-MMZ-and-GDMA) | 能跟踪连续缓冲区的生命周期、DMA 描述符和旋转中断 |
 
 每次阅读先做该章的小实验，再去读源码和手册。建议先掌握基本 C 或 Rust 语法与二进制补码，然后学会看寄存器位定义、理解硬件状态与 Linux 设备生命周期。以最后一章的验收为学习目标，把每次复现的板型、提交、日志和波形保存下来。
 
