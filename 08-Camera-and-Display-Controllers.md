@@ -22,7 +22,7 @@ DRM/KMS 应先确认 connector 已枚举且有 480×360 mode，检查 plane 支�
 | 相机到屏幕及 AI | `k230-yolov8 live yolov8n_320.kmodel 2 0 30` |
 | 连续输出 | `/sys/kernel/debug/dri/0/state` 下 active CRTC 与轮换的 FB ID |
 
-摄像头、显示和推理应用层分别有采集对象、显示输出对象和 nncase 模型。在驱动中，GC2093 的 Rust 寄存器访问由 VVCAM 插件调用，CSI PHY 和路由由 Rust 内核模块执行，AML020T 的 DCS 命令与 DSI 发包由 Rust 内核对象执行。VVCAM 捕获队列、ISP 调校和 DRM/VO 对象仍由各自的 SDK 框架管理。
+摄像头、显示和推理应用层分别有采集对象、显示输出对象和 nncase 模型。内核的 [Rust 采集队列、DMA 登记及 VO 翻页](11-VVCAM-DMA-and-VO-Page-Flips)衔接 [GC2093、CSI 和 AML020T 的 Rust 媒体驱动](10-Rust-Media-Drivers)。Linux VB2、ISP 调校和 DRM 对象注册仍使用 SDK 框架。
 
 [驱动迁移专题](10-Rust-Media-Drivers)跟踪 GC2093 Rust 寄存器 I/O、CSI/VVCAM 的 D-PHY 与路由，以及 AML020T DCS 与 DSI 发送的独立烧录验证。
 
