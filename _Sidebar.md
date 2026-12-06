@@ -15,3 +15,4 @@
 - [11 · VVCAM DMA 与 VO 翻页](11-VVCAM-DMA-and-VO-Page-Flips)
 - [12 · AI2D 与 KPU 的 Rust 驱动](12-Rust-AI2D-and-KPU)
 - [13 · MMZ、缓存与 GDMA](13-MMZ-and-GDMA)
+- [14 · PDMA 与 SDMA](14-PDMA-and-SDMA)

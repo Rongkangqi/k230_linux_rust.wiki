@@ -15,7 +15,7 @@
 | SDHCI、SD/eMMC/SDIO | MMC core；枚举、信号电平、tuning、块请求与 rootfs | 从专用测试卡开始，覆盖 CRC、热插拔、ADMA 和错误恢复 |
 | USB OTG/PHY | DWC2 host 或 UDC；Linux gadget 与 BootROM 下载各自验证 | 先明确 PHY/角色和 EP 生命周期，逐项回归枚举、传输、断电 |
 | MMZ、GDMA | `/dev/mmz`、DRM 旋转和 PLIC 140 | [Rust 管理分配、缓存同步、GDMA 描述符和中断](13-MMZ-and-GDMA) |
-| PDMA、SDMA | DMA mapping 与专用 DMA 请求和通道 | 用固定描述符验证段边界、IRQ 和停止超时 |
+| PDMA、SDMA | DMAEngine，I²S TX/RX、DDR 拷贝和 PLIC 203/140 | [Rust 配置、描述符、中断与上板练习](14-PDMA-and-SDMA) |
 | CSI-2、D-PHY、VICAP、VVCAM、ISP、DeWarp | Linux media、V4L2 与厂商调校；GC2093 ID、CSI0、RAW 到 BG3P 各验收 | Rust 执行传感器 I²C、D-PHY 写入、CSI→VICAP mux、ISP 待完成队列和 CMA 所有权管理。ISP 调校和 Linux VB2/DMA 框架沿用 SDK。 |
 | 片上 audio ADC/DAC、I²S、PDM | ALSA/ASoC；测已知波形、声道、时钟比及 DMA period | 先封装标准 PCM，再对接 DAI、功耗和音频格式 |
 | VO、DSI、panel | DRM/KMS，AML020T 480×360；检测模式、vblank、page flip | Rust 执行 AML020T DCS、FIFO 发包、LP 分频、VO 基址提交和 vblank/翻页事件决策。DRM 注册及 GEM／atomic state 框架沿用 SDK。 |
